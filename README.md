@@ -1,145 +1,103 @@
-// ============================================================
-//  HELIX RESTAURANT MANAGEMENT SYSTEM  (OOP Project, C++)
-//  Modules:
-//   1. Customer Management      6. Discount Management
-//   2. Food Menu Management     7. Search Information
-//   3. Order Management         8. Generate Reports
-//   4. Bill Management          9. Generate Bill (quick order + bill)
-//   5. Staff Management        10. Exit
-//  OOP concepts: encapsulation, inheritance, abstract classes,
-//  polymorphism (virtual), constructor overloading, function
-//  overloading, operator overloading (+=), friend function,
-//  static member, dynamic memory (new/delete), STL vector.
-// ============================================================
-#include <bits/stdc++.h>
+#include <iostream>
+#include <iomanip>
+#include <string>
+#include <cctype>
 using namespace std;
 
+const int MAX_MENU = 100;
+const int MAX_STAFF = 100;
+const int MAX_CUSTOMERS = 200;
+const int MAX_ORDERS = 300;
+const int MAX_BILLS = 300;
+const int MAX_ORDER_ITEMS = 50;
 const double VAT_RATE = 0.05;
-const int MAX_ORDER_ITEMS = 100;
 
-// ------------------------------------------------------------
-//  Input helpers (safe input, no cin leftovers)
-// ------------------------------------------------------------
-string trim(const string& s) {
-    size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == string::npos) return "";
-    size_t b = s.find_last_not_of(" \t\r\n");
-    return s.substr(a, b - a + 1);
-}
-
-string toLower(string s) {
-    for (char& c : s) c = tolower((unsigned char)c);
-    return s;
-}
-
-string readLine(const string& prompt) {
-    string s;
-    cout << prompt;
-    if (!getline(cin, s)) {
-        cout << "\nInput closed. Exiting program.\n";
-        exit(0);
-    }
-    return trim(s);
-}
-
-string readNonEmpty(const string& prompt) {
+int readInt(string message, int low, int high) {
+    int value;
     while (true) {
-        string s = readLine(prompt);
-        if (!s.empty()) return s;
-        cout << "Input cannot be empty.\n";
+        cout << message;
+        if (cin >> value && value >= low && value <= high) {
+            cin.ignore(10000, '\n');
+            return value;
+        }
+        cout << "Invalid input. Try again.\n";
+        cin.clear();
+        cin.ignore(10000, '\n');
     }
 }
 
-int readInt(const string& prompt, int lo, int hi) {
+double readDouble(string message, double low, double high) {
+    double value;
     while (true) {
-        string s = readLine(prompt);
-        try {
-            size_t pos;
-            int v = stoi(s, &pos);
-            if (pos == s.size() && v >= lo && v <= hi) return v;
-        } catch (...) {}
-        cout << "Please enter a number between " << lo << " and " << hi << ".\n";
+        cout << message;
+        if (cin >> value && value >= low && value <= high) {
+            cin.ignore(10000, '\n');
+            return value;
+        }
+        cout << "Invalid input. Try again.\n";
+        cin.clear();
+        cin.ignore(10000, '\n');
     }
 }
 
-double readDouble(const string& prompt, double lo, double hi) {
-    while (true) {
-        string s = readLine(prompt);
-        try {
-            size_t pos;
-            double v = stod(s, &pos);
-            if (pos == s.size() && v >= lo && v <= hi) return v;
-        } catch (...) {}
-        cout << "Please enter a number between " << lo << " and " << hi << ".\n";
+string readText(string message) {
+    string value;
+    cout << message;
+    getline(cin, value);
+    while (value.empty()) {
+        cout << "Input cannot be empty. Try again: ";
+        getline(cin, value);
     }
+    return value;
 }
 
-bool readYesNo(const string& prompt) {
-    while (true) {
-        string s = toLower(readLine(prompt + " (Y/N): "));
-        if (s == "y" || s == "yes") return true;
-        if (s == "n" || s == "no") return false;
-        cout << "Please enter Y or N.\n";
-    }
+bool askYesNo(string message) {
+    char answer;
+    cout << message << " (Y/N): ";
+    cin >> answer;
+    cin.ignore(10000, '\n');
+    return answer == 'Y' || answer == 'y';
 }
 
-// ------------------------------------------------------------
-//  Menu items  (abstract base + 2 derived classes)
-// ------------------------------------------------------------
+string lowerText(string value) {
+    for (int i = 0; i < (int)value.length(); i++)
+        value[i] = (char)tolower((unsigned char)value[i]);
+    return value;
+}
+
+// Abstract base class: MenuItem
 class MenuItem {
 private:
     int id;
     string name;
     double price;
-    double discountPercent;      // discount on this specific item
-
+    double discount;
 public:
-    MenuItem() : id(0), name(""), price(0.0), discountPercent(0.0) {}
-    MenuItem(int itemId, string itemName, double itemPrice)
-        : id(itemId), name(itemName), price(itemPrice), discountPercent(0.0) {}
-
+    MenuItem() : id(0), name(""), price(0), discount(0) {}
+    MenuItem(int i, string n, double p) : id(i), name(n), price(p), discount(0) {}
     int getId() const { return id; }
     string getName() const { return name; }
     double getPrice() const { return price; }
-    double getDiscountPercent() const { return discountPercent; }
-    double getDiscountedPrice() const { return price * (1.0 - discountPercent / 100.0); }
-
+    double getDiscount() const { return discount; }
+    double getDiscountedPrice() const { return price - price * discount / 100.0; }
     void setPrice(double p) { if (p >= 0) price = p; }
-    void setDiscountPercent(double d) { if (d >= 0 && d <= 100) discountPercent = d; }
-
-    static void printHeader() {
-        cout << left << setw(6) << "ID" << setw(22) << "Item Name"
-             << setw(18) << "Category" << setw(12) << "Price(Tk)"
-             << "Discount\n";
-        cout << string(66, '-') << "\n";
+    void setDiscount(double d) { if (d >= 0 && d <= 100) discount = d; }
+    void printRow(string category) const {
+        cout << left << setw(6) << id << setw(22) << name << setw(18) << category
+             << setw(12) << fixed << setprecision(2) << price << discount << "%\n";
     }
-
-    void printRow(const string& category) const {
-        cout << left << setw(6) << id << setw(22) << name
-             << setw(18) << category
-             << setw(12) << fixed << setprecision(2) << price;
-        if (discountPercent > 0) cout << discountPercent << "% OFF";
-        else cout << "-";
-        cout << "\n";
-    }
-
-    virtual void displayDetails() const = 0;
-    virtual string getCategory() const = 0;
+    virtual void display() const = 0;
     virtual ~MenuItem() {}
 };
 
 class FoodItem : public MenuItem {
 private:
-    string foodType;
+    string category;
 public:
-    FoodItem() : MenuItem(), foodType("Food") {}
-    FoodItem(int id, string name, double price)
-        : MenuItem(id, name, price), foodType("Food") {}
-    FoodItem(int id, string name, double price, string type)
-        : MenuItem(id, name, price), foodType(type) {}
-
-    void displayDetails() const override { printRow(foodType); }
-    string getCategory() const override { return foodType; }
+    FoodItem() : MenuItem(), category("Food") {}
+    FoodItem(int id, string name, double price) : MenuItem(id, name, price), category("Food") {}
+    FoodItem(int id, string name, double price, string type) : MenuItem(id, name, price), category(type) {}
+    void display() const { printRow(category); }
 };
 
 class Beverage : public MenuItem {
@@ -147,35 +105,24 @@ private:
     bool chilled;
 public:
     Beverage() : MenuItem(), chilled(false) {}
-    Beverage(int id, string name, double price, bool isChilled)
-        : MenuItem(id, name, price), chilled(isChilled) {}
-
-    void displayDetails() const override {
-        printRow(chilled ? "Chilled Drink" : "Beverage");
-    }
-    string getCategory() const override { return "Beverage"; }
+    Beverage(int id, string name, double price, bool cold) : MenuItem(id, name, price), chilled(cold) {}
+    void display() const { printRow(chilled ? "Chilled Drink" : "Beverage"); }
 };
 
-// ------------------------------------------------------------
-//  Employees (abstract base + Manager, Cashier, Waiter)
-// ------------------------------------------------------------
+// Abstract base class: Employee
 class Employee {
 private:
     string name;
-    int employeeId;
+    int id;
 public:
-    Employee() : name(""), employeeId(0) {}
-    Employee(string employeeName, int id) : name(employeeName), employeeId(id) {}
-
+    Employee() : name(""), id(0) {}
+    Employee(string n, int i) : name(n), id(i) {}
     string getName() const { return name; }
-    int getEmployeeId() const { return employeeId; }
-
+    int getId() const { return id; }
     virtual double calculateSalary() const = 0;
     virtual string getRole() const = 0;
-    virtual void showRole() const {
-        cout << left << setw(8) << getEmployeeId()
-             << setw(24) << getName()
-             << setw(12) << getRole()
+    virtual void display() const {
+        cout << left << setw(8) << id << setw(24) << name << setw(12) << getRole()
              << fixed << setprecision(2) << calculateSalary() << " Tk\n";
     }
     virtual ~Employee() {}
@@ -183,979 +130,670 @@ public:
 
 class Manager : public Employee {
 private:
-    double monthlySalary;
-    double bonus;
+    double salary, bonus;
 public:
-    Manager(string name, int id, double salary, double extra)
-        : Employee(name, id), monthlySalary(salary), bonus(extra) {}
-    double calculateSalary() const override { return monthlySalary + bonus; }
-    string getRole() const override { return "Manager"; }
+    Manager(string n, int id, double s, double b) : Employee(n, id), salary(s), bonus(b) {}
+    double calculateSalary() const { return salary + bonus; }
+    string getRole() const { return "Manager"; }
 };
 
 class Cashier : public Employee {
 private:
     double hourlyRate;
-    int workingHours;
+    int hours;
 public:
-    Cashier(string name, int id, double rate, int hours)
-        : Employee(name, id), hourlyRate(rate), workingHours(hours) {}
-    double calculateSalary() const override { return hourlyRate * workingHours; }
-    string getRole() const override { return "Cashier"; }
+    Cashier(string n, int id, double rate, int h) : Employee(n, id), hourlyRate(rate), hours(h) {}
+    double calculateSalary() const { return hourlyRate * hours; }
+    string getRole() const { return "Cashier"; }
 };
 
 class Waiter : public Employee {
 private:
     double dailyWage;
-    int workingDays;
+    int days;
 public:
-    Waiter(string name, int id, double wage, int days)
-        : Employee(name, id), dailyWage(wage), workingDays(days) {}
-    double calculateSalary() const override { return dailyWage * workingDays; }
-    string getRole() const override { return "Waiter"; }
+    Waiter(string n, int id, double wage, int d) : Employee(n, id), dailyWage(wage), days(d) {}
+    double calculateSalary() const { return dailyWage * days; }
+    string getRole() const { return "Waiter"; }
 };
 
-// ------------------------------------------------------------
-//  Customer
-// ------------------------------------------------------------
 class Customer {
 private:
-    int customerId;
-    string name;
-    string phone;
+    int id;
+    string name, phone;
 public:
-    Customer() : customerId(0), name("Guest"), phone("N/A") {}
-    Customer(int id, string customerName)
-        : customerId(id), name(customerName), phone("N/A") {}
-    Customer(int id, string customerName, string customerPhone)
-        : customerId(id), name(customerName), phone(customerPhone) {}
-
-    int getId() const { return customerId; }
+    Customer() : id(0), name("Guest"), phone("N/A") {}
+    Customer(int i, string n) : id(i), name(n), phone("N/A") {}
+    Customer(int i, string n, string p) : id(i), name(n), phone(p) {}
+    int getId() const { return id; }
     string getName() const { return name; }
     string getPhone() const { return phone; }
-    void setPhone(const string& p) { phone = p; }
-
+    void setPhone(string p) { phone = p; }
     void display() const {
-        cout << "Customer ID : " << customerId
-             << "\nName        : " << name
-             << "\nPhone       : " << phone << "\n";
+        cout << "Customer ID: " << id << "\nName: " << name << "\nPhone: " << phone << "\n";
     }
 };
 
-// ------------------------------------------------------------
-//  OrderItem / Order
-// ------------------------------------------------------------
 class OrderItem {
 private:
-    int itemId;
-    string itemName;
-    double unitPrice;        // original price
-    double discountPercent;  // item discount at the time of ordering
-    int quantity;
+    int id, quantity;
+    string name;
+    double price, discount;
 public:
-    OrderItem() : itemId(0), itemName(""), unitPrice(0), discountPercent(0), quantity(0) {}
-    OrderItem(int id, string name, double price, double disc, int qty)
-        : itemId(id), itemName(name), unitPrice(price), discountPercent(disc), quantity(qty) {}
-
-    int getItemId() const { return itemId; }
-    string getItemName() const { return itemName; }
-    double getUnitPrice() const { return unitPrice; }
-    double getDiscountPercent() const { return discountPercent; }
+    OrderItem() : id(0), quantity(0), name(""), price(0), discount(0) {}
+    OrderItem(int i, string n, double p, double d, int q)
+        : id(i), quantity(q), name(n), price(p), discount(d) {}
+    int getId() const { return id; }
     int getQuantity() const { return quantity; }
-    double getOriginalTotal() const { return unitPrice * quantity; }
-    double getTotal() const { return getOriginalTotal() * (1.0 - discountPercent / 100.0); }
-
-    void setQuantity(int qty) { if (qty > 0) quantity = qty; }
+    string getName() const { return name; }
+    double getPrice() const { return price; }
+    double getDiscount() const { return discount; }
+    double getTotal() const { return price * quantity * (1.0 - discount / 100.0); }
+    double getOriginalTotal() const { return price * quantity; }
+    void setQuantity(int q) { quantity = q; }
 };
 
 class Order {
 private:
-    int orderId;
+    int id;
     Customer customer;
-    vector<OrderItem> items;
-    string status;           // Pending / Billed / Cancelled
+    OrderItem items[MAX_ORDER_ITEMS];
+    int itemCount;
+    string status;
 public:
-    Order() : orderId(0), customer(), status("Pending") {}
-    Order(int id, const Customer& c) : orderId(id), customer(c), status("Pending") {}
-
-    int getOrderId() const { return orderId; }
-    const Customer& getCustomer() const { return customer; }
-    int getItemCount() const { return (int)items.size(); }
-    const OrderItem& getItem(int i) const { return items[i]; }
+    Order() : id(0), customer(), itemCount(0), status("Pending") {}
+    Order(int i, Customer c) : id(i), customer(c), itemCount(0), status("Pending") {}
+    int getId() const { return id; }
+    Customer getCustomer() const { return customer; }
+    int getItemCount() const { return itemCount; }
+    OrderItem getItem(int i) const { return items[i]; }
     string getStatus() const { return status; }
-    void setStatus(const string& s) { status = s; }
-    bool isEmpty() const { return items.empty(); }
-
-    // operator overloading: order += item
-    Order& operator+=(const OrderItem& newItem) {
-        for (auto& it : items) {
-            if (it.getItemId() == newItem.getItemId()) {
-                it.setQuantity(it.getQuantity() + newItem.getQuantity());
+    void setStatus(string s) { status = s; }
+    bool isEmpty() const { return itemCount == 0; }
+    // Operator overloading: add an item using order += item
+    Order& operator+=(const OrderItem& item) {
+        for (int i = 0; i < itemCount; i++) {
+            if (items[i].getId() == item.getId()) {
+                items[i].setQuantity(items[i].getQuantity() + item.getQuantity());
                 return *this;
             }
         }
-        if ((int)items.size() < MAX_ORDER_ITEMS) items.push_back(newItem);
-        else cout << "Order is full. Cannot add more items.\n";
+        if (itemCount < MAX_ORDER_ITEMS) items[itemCount++] = item;
+        else cout << "Order is full.\n";
         return *this;
     }
-
     bool removeItem(int itemId) {
-        for (size_t i = 0; i < items.size(); i++) {
-            if (items[i].getItemId() == itemId) {
-                items.erase(items.begin() + i);
+        for (int i = 0; i < itemCount; i++) {
+            if (items[i].getId() == itemId) {
+                for (int j = i; j < itemCount - 1; j++) items[j] = items[j + 1];
+                itemCount--;
                 return true;
             }
         }
         return false;
     }
-
-    bool updateQuantity(int itemId, int newQty) {
-        if (newQty <= 0) return false;
-        for (auto& it : items) {
-            if (it.getItemId() == itemId) { it.setQuantity(newQty); return true; }
-        }
+    bool updateQuantity(int itemId, int q) {
+        for (int i = 0; i < itemCount; i++)
+            if (items[i].getId() == itemId) { items[i].setQuantity(q); return true; }
         return false;
     }
-
-    double getSubtotal() const {            // after item discounts
-        double t = 0;
-        for (auto& it : items) t += it.getTotal();
-        return t;
+    double getSubtotal() const {
+        double total = 0;
+        for (int i = 0; i < itemCount; i++) total += items[i].getTotal();
+        return total;
     }
-    double getItemSavings() const {         // saved by item discounts
-        double t = 0;
-        for (auto& it : items) t += it.getOriginalTotal() - it.getTotal();
-        return t;
+    double getItemSavings() const {
+        double total = 0;
+        for (int i = 0; i < itemCount; i++) total += items[i].getOriginalTotal() - items[i].getTotal();
+        return total;
     }
-
     string itemsSummary() const {
-        string s;
-        for (size_t i = 0; i < items.size(); i++) {
-            if (i) s += ", ";
-            s += items[i].getItemName() + " x" + to_string(items[i].getQuantity());
+        string result;
+        for (int i = 0; i < itemCount; i++) {
+            if (i > 0) result += ", ";
+            result += items[i].getName() + " x" + to_string(items[i].getQuantity());
         }
-        return s;
+        return result;
     }
-
     void showCart() const {
-        if (isEmpty()) { cout << "\nCart is empty.\n"; return; }
-        cout << "\n=================== ORDER #" << orderId << " ===================\n";
-        cout << left << setw(6) << "ID" << setw(20) << "Item" << setw(6) << "Qty"
-             << setw(10) << "Price" << setw(8) << "Disc" << "Total\n";
-        cout << string(62, '-') << "\n";
-        for (auto& it : items) {
-            cout << left << setw(6) << it.getItemId() << setw(20) << it.getItemName()
-                 << setw(6) << it.getQuantity()
-                 << setw(10) << fixed << setprecision(2) << it.getUnitPrice();
-            ostringstream d;
-            d << fixed << setprecision(0) << it.getDiscountPercent() << "%";
-            cout << setw(8) << d.str() << it.getTotal() << "\n";
-        }
-        cout << string(62, '-') << "\n";
+        cout << "\nORDER #" << id << "\n";
+        cout << left << setw(6) << "ID" << setw(22) << "Item" << setw(7) << "Qty"
+             << setw(12) << "Price" << "Total\n";
+        for (int i = 0; i < itemCount; i++)
+            cout << left << setw(6) << items[i].getId() << setw(22) << items[i].getName()
+                 << setw(7) << items[i].getQuantity() << setw(12) << fixed << setprecision(2)
+                 << items[i].getPrice() << items[i].getTotal() << "\n";
         cout << "Subtotal: " << fixed << setprecision(2) << getSubtotal() << " Tk\n";
     }
 };
 
-// ------------------------------------------------------------
-//  Bill
-// ------------------------------------------------------------
 class Bill {
 private:
-    int orderId;
-    int customerId;
+    int orderId, customerId;
     string customerName;
-    double subtotal;        // after item discounts
-    double itemSavings;
-    double bulkRate;
-    double bulkDiscount;
-    double vat;
-    double grandTotal;
+    double subtotal, itemSavings, bulkRate, bulkDiscount, vat, grandTotal;
 public:
-    Bill() : orderId(0), customerId(0), customerName(""), subtotal(0),
-             itemSavings(0), bulkRate(0), bulkDiscount(0), vat(0), grandTotal(0) {}
-
-    static double bulkDiscountRate(double amount) {
-        if (amount >= 5000) return 0.10;
-        if (amount >= 3000) return 0.05;
-        if (amount >= 1000) return 0.02;
-        return 0.0;
-    }
-
+    Bill() : orderId(0), customerId(0), customerName(""), subtotal(0), itemSavings(0),
+             bulkRate(0), bulkDiscount(0), vat(0), grandTotal(0) {}
     void calculate(const Order& order) {
-        orderId = order.getOrderId();
+        orderId = order.getId();
         customerId = order.getCustomer().getId();
         customerName = order.getCustomer().getName();
         subtotal = order.getSubtotal();
         itemSavings = order.getItemSavings();
-        bulkRate = bulkDiscountRate(subtotal);
+        if (subtotal >= 5000) bulkRate = 0.10;
+        else if (subtotal >= 3000) bulkRate = 0.05;
+        else if (subtotal >= 1000) bulkRate = 0.02;
+        else bulkRate = 0;
         bulkDiscount = subtotal * bulkRate;
         vat = subtotal * VAT_RATE;
         grandTotal = subtotal + vat - bulkDiscount;
     }
-
     int getOrderId() const { return orderId; }
-    int getCustomerId() const { return customerId; }
     string getCustomerName() const { return customerName; }
-    double getSubtotal() const { return subtotal; }
     double getVat() const { return vat; }
-    double getTotalDiscount() const { return itemSavings + bulkDiscount; }
+    double getDiscount() const { return itemSavings + bulkDiscount; }
     double getGrandTotal() const { return grandTotal; }
-
     friend void displayBill(const Order& order, const Bill& bill);
 };
 
-void displayBill(const Order& order, const Bill& b) {
-    const string line(60, '=');
-    cout << "\n" << line << "\n";
-    cout << "                 HELIX RESTAURANT\n";
-    cout << "                  CUSTOMER RECEIPT\n";
-    cout << line << "\n";
-    cout << "Order ID    : " << b.orderId << "\n";
+void displayBill(const Order& order, const Bill& bill) {
+    cout << "\n==============================================\n"
+         << "             HELIX RESTAURANT\n"
+         << "               CUSTOMER BILL\n"
+         << "==============================================\n";
     order.getCustomer().display();
-    cout << "\n" << left << setw(6) << "ID" << setw(20) << "Item" << setw(6) << "Qty"
-         << setw(10) << "Price" << setw(8) << "Disc" << "Total\n";
-    cout << string(60, '-') << "\n";
-    for (int i = 0; i < order.getItemCount(); i++) {
-        const OrderItem& it = order.getItem(i);
-        ostringstream d;
-        d << fixed << setprecision(0) << it.getDiscountPercent() << "%";
-        cout << left << setw(6) << it.getItemId() << setw(20) << it.getItemName()
-             << setw(6) << it.getQuantity()
-             << setw(10) << fixed << setprecision(2) << it.getUnitPrice()
-             << setw(8) << d.str() << it.getTotal() << "\n";
-    }
-    cout << string(60, '-') << "\n";
-    cout << fixed << setprecision(2);
-    cout << "Subtotal (after item discount) : " << b.subtotal << " Tk\n";
-    cout << "  (Item discount saved         : " << b.itemSavings << " Tk)\n";
-    cout << "VAT (5%)                       : " << b.vat << " Tk\n";
-    ostringstream bl;
-    bl << "Bulk Discount (" << fixed << setprecision(0) << b.bulkRate * 100 << "%)";
-    cout << left << setw(31) << bl.str() << ": " << fixed << setprecision(2)
-         << b.bulkDiscount << " Tk\n";
-    cout << "GRAND TOTAL                    : " << b.grandTotal << " Tk\n";
-    cout << line << "\n";
-    cout << "       Thank you for visiting HELIX Restaurant!\n";
-    cout << line << "\n";
+    order.showCart();
+    cout << fixed << setprecision(2)
+         << "Item savings: " << bill.itemSavings << " Tk\n"
+         << "VAT (5%): " << bill.vat << " Tk\n"
+         << "Bulk discount: " << bill.bulkDiscount << " Tk\n"
+         << "GRAND TOTAL: " << bill.grandTotal << " Tk\n"
+         << "==============================================\n";
 }
 
-// ------------------------------------------------------------
-//  Restaurant  (controls everything)
-// ------------------------------------------------------------
 class Restaurant {
 private:
-    vector<MenuItem*> menu;
-    vector<Employee*> staff;
-    Customer customers[100]; // Object array for customer records
-    int customerCount;
-    vector<Order> orders;
-    vector<Bill> bills;
-
+    MenuItem* menu[MAX_MENU];
+    Employee* staff[MAX_STAFF];
+    Customer customers[MAX_CUSTOMERS];
+    Order orders[MAX_ORDERS];
+    Bill bills[MAX_BILLS];
+    int menuCount, staffCount, customerCount, orderCount, billCount;
     int nextMenuId, nextStaffId, nextCustomerId, nextOrderId;
 
-    // ---------- lookups ----------
     MenuItem* findMenuItem(int id) {
-        for (auto* m : menu) if (m->getId() == id) return m;
-        return nullptr;
+        for (int i = 0; i < menuCount; i++) if (menu[i]->getId() == id) return menu[i];
+        return 0;
     }
     Customer* findCustomer(int id) {
         for (int i = 0; i < customerCount; i++) if (customers[i].getId() == id) return &customers[i];
-        return nullptr;
+        return 0;
     }
     Order* findOrder(int id) {
-        for (auto& o : orders) if (o.getOrderId() == id) return &o;
-        return nullptr;
+        for (int i = 0; i < orderCount; i++) if (orders[i].getId() == id) return &orders[i];
+        return 0;
     }
-    const Bill* findBill(int orderId) const {
-        for (auto& b : bills) if (b.getOrderId() == orderId) return &b;
-        return nullptr;
+    Bill* findBill(int id) {
+        for (int i = 0; i < billCount; i++) if (bills[i].getOrderId() == id) return &bills[i];
+        return 0;
     }
-    Employee* findStaff(int id) {
-        for (auto* e : staff) if (e->getEmployeeId() == id) return e;
-        return nullptr;
-    }
-    bool nameExists(const string& name) const {
-        for (auto* m : menu) if (toLower(m->getName()) == toLower(name)) return true;
+    bool nameExists(string name) {
+        for (int i = 0; i < menuCount; i++)
+            if (lowerText(menu[i]->getName()) == lowerText(name)) return true;
         return false;
     }
-    double orderAmount(const Order& o) const {
-        const Bill* b = findBill(o.getOrderId());
-        return b ? b->getGrandTotal() : o.getSubtotal();
+    double orderAmount(const Order& order) {
+        Bill* bill = findBill(order.getId());
+        return bill ? bill->getGrandTotal() : order.getSubtotal();
     }
-
     void initializeData() {
-        menu.push_back(new FoodItem(1, "Burger", 250, "Fast Food"));
-        menu.push_back(new FoodItem(2, "Pizza", 650, "Fast Food"));
-        menu.push_back(new FoodItem(3, "Fried Rice", 300, "Main Course"));
-        menu.push_back(new FoodItem(4, "Chicken Fry", 220, "Snack"));
-        menu.push_back(new FoodItem(5, "Pasta", 350, "Main Course"));
-        menu.push_back(new FoodItem(6, "Sandwich", 180, "Snack"));
-        menu.push_back(new FoodItem(7, "Ice Cream", 150, "Dessert"));
-        menu.push_back(new FoodItem(8, "French Fries", 120, "Snack"));
-        menu.push_back(new FoodItem(9, "Chicken Burger", 320, "Fast Food"));
-        menu.push_back(new FoodItem(10, "Noodles", 280, "Main Course"));
-        menu.push_back(new Beverage(11, "Coffee", 120, false));
-        menu.push_back(new Beverage(12, "Cold Drinks", 50, true));
-
-        staff.push_back(new Manager("Restaurant Manager", 101, 30000, 5000));
-        staff.push_back(new Cashier("Restaurant Cashier", 102, 150, 160));
+        menu[menuCount++] = new FoodItem(1, "Burger", 250, "Fast Food");
+        menu[menuCount++] = new FoodItem(2, "Pizza", 650, "Fast Food");
+        menu[menuCount++] = new FoodItem(3, "Fried Rice", 300, "Main Course");
+        menu[menuCount++] = new FoodItem(4, "Chicken Fry", 220, "Snack");
+        menu[menuCount++] = new FoodItem(5, "Pasta", 350, "Main Course");
+        menu[menuCount++] = new FoodItem(6, "Sandwich", 180, "Snack");
+        menu[menuCount++] = new FoodItem(7, "Ice Cream", 150, "Dessert");
+        menu[menuCount++] = new FoodItem(8, "French Fries", 120, "Snack");
+        menu[menuCount++] = new FoodItem(9, "Chicken Burger", 320, "Fast Food");
+        menu[menuCount++] = new FoodItem(10, "Noodles", 280, "Main Course");
+        menu[menuCount++] = new Beverage(11, "Coffee", 120, false);
+        menu[menuCount++] = new Beverage(12, "Cold Drinks", 50, true);
+        staff[staffCount++] = new Manager("Restaurant Manager", 101, 30000, 5000);
+        staff[staffCount++] = new Cashier("Restaurant Cashier", 102, 150, 160);
     }
-
-    // ---------- shared screens ----------
-    void displayMenu() const {
-        cout << "\n=================== HELIX FOOD MENU ===================\n";
-        MenuItem::printHeader();
-        if (menu.empty()) cout << "(menu is empty)\n";
-        for (auto* m : menu) m->displayDetails();
-        cout << string(66, '-') << "\n";
+    void displayMenu() {
+        cout << "\n================ FOOD MENU ================\n";
+        cout << left << setw(6) << "ID" << setw(22) << "Name" << setw(18) << "Category"
+             << setw(12) << "Price" << "Discount\n";
+        for (int i = 0; i < menuCount; i++) menu[i]->display();
     }
-
-    void showCustomerList() const {
-        cout << "\n================= CUSTOMER LIST =================\n";
-        if (customerCount == 0) { cout << "No customers yet.\n"; return; }
-        cout << left << setw(6) << "ID" << setw(24) << "Name"
-             << setw(16) << "Phone" << "Orders\n";
-        cout << string(56, '-') << "\n";
-        for (int customerIndex = 0; customerIndex < customerCount; customerIndex++) {
-            const Customer& c = customers[customerIndex];
-            int cnt = 0;
-            for (auto& o : orders)
-                if (o.getCustomer().getId() == c.getId() && o.getStatus() != "Cancelled") cnt++;
-            cout << left << setw(6) << c.getId() << setw(24) << c.getName()
-                 << setw(16) << c.getPhone() << cnt << "\n";
-        }
+    Customer createCustomer() {
+        if (customerCount >= MAX_CUSTOMERS) { cout << "Customer storage full.\n"; return Customer(); }
+        string name = readText("Customer name: ");
+        string phone = readText("Phone: ");
+        customers[customerCount] = Customer(nextCustomerId, name, phone);
+        customerCount++;
+        cout << "Customer created. ID: " << nextCustomerId << "\n";
+        nextCustomerId++;
+        return customers[customerCount - 1];
     }
-
-    void showOrderList(const string& onlyStatus = "") const {
-        cout << "\n======================= ORDER LIST =======================\n";
-        cout << left << setw(8) << "Order" << setw(20) << "Customer"
-             << setw(11) << "Status" << setw(14) << "Amount(Tk)" << "Items\n";
-        cout << string(78, '-') << "\n";
-        bool any = false;
-        for (auto& o : orders) {
-            if (!onlyStatus.empty() && o.getStatus() != onlyStatus) continue;
-            any = true;
-            cout << left << setw(8) << o.getOrderId()
-                 << setw(20) << o.getCustomer().getName()
-                 << setw(11) << o.getStatus()
-                 << setw(14) << fixed << setprecision(2) << orderAmount(o)
-                 << o.itemsSummary() << "\n";
-        }
-        if (!any) cout << "No orders found.\n";
+    void showCustomers() {
+        cout << "\nCUSTOMER LIST\n" << left << setw(7) << "ID" << setw(24) << "Name" << "Phone\n";
+        for (int i = 0; i < customerCount; i++)
+            cout << left << setw(7) << customers[i].getId() << setw(24) << customers[i].getName()
+                 << customers[i].getPhone() << "\n";
+        if (customerCount == 0) cout << "No customers yet.\n";
     }
-
-    // ---------- customer selection / order editing ----------
-    Customer selectOrCreateCustomer() {
-        cout << "\n1. New customer\n2. Existing customer\n";
-        int c = readInt("Choose: ", 1, 2);
-        if (c == 2 && customerCount > 0) {
-            showCustomerList();
-            while (true) {
-                int id = readInt("Enter customer ID (0 = create new): ", 0, 1000000);
-                if (id == 0) break;
-                Customer* p = findCustomer(id);
-                if (p) return *p;
-                cout << "Customer not found.\n";
-            }
-        } else if (c == 2) {
-            cout << "No existing customers. Creating a new one.\n";
+    Customer selectCustomer() {
+        cout << "1. New customer\n2. Existing customer\n";
+        int choice = readInt("Choose: ", 1, 2);
+        if (choice == 2 && customerCount > 0) {
+            showCustomers();
+            int id = readInt("Customer ID (0 for new): ", 0, 1000000);
+            Customer* c = findCustomer(id);
+            if (c) return *c;
+            if (id != 0) cout << "Customer not found. Creating new customer.\n";
         }
         return createCustomer();
     }
-
-    Customer createCustomer() {
-        string name = readNonEmpty("Enter customer name: ");
-        string phone = readLine("Enter phone number (Enter to skip): ");
-        Customer cu = phone.empty() ? Customer(nextCustomerId++, name)
-                                    : Customer(nextCustomerId++, name, phone);
-        if (customerCount >= 100) { cout << "Customer storage is full.\n"; return Customer(); }
-        customers[customerCount++] = cu;
-        cout << "Customer added. ID = " << cu.getId() << "\n";
-        return cu;
+    void showOrders(string filter = "") {
+        cout << "\nORDER LIST\n" << left << setw(9) << "Order" << setw(22) << "Customer"
+             << setw(13) << "Status" << setw(14) << "Amount" << "Items\n";
+        bool found = false;
+        for (int i = 0; i < orderCount; i++) {
+            if (filter != "" && orders[i].getStatus() != filter) continue;
+            found = true;
+            cout << left << setw(9) << orders[i].getId() << setw(22) << orders[i].getCustomer().getName()
+                 << setw(13) << orders[i].getStatus() << setw(14) << fixed << setprecision(2)
+                 << orderAmount(orders[i]) << orders[i].itemsSummary() << "\n";
+        }
+        if (!found) cout << "No orders found.\n";
     }
-
     void editOrder(Order& order) {
-        int action = 0;
-        while (action != 5) {
-            cout << "\n---------- ORDER #" << order.getOrderId() << " ----------\n";
-            cout << "1. Add Item\n2. Show Cart\n3. Remove Item\n4. Update Quantity\n5. Finish\n";
-            action = readInt("Choose an option: ", 1, 5);
-
+        int action;
+        do {
+            cout << "\n1. Add item\n2. Show cart\n3. Remove item\n4. Update quantity\n5. Finish\n";
+            action = readInt("Choose: ", 1, 5);
             if (action == 1) {
                 displayMenu();
-                int id = readInt("Enter item ID: ", 1, 1000000);
+                int id = readInt("Item ID: ", 1, 1000000);
                 MenuItem* item = findMenuItem(id);
-                if (!item) { cout << "Invalid item ID.\n"; continue; }
-                int qty = readInt("Enter quantity: ", 1, 1000);
-                order += OrderItem(item->getId(), item->getName(), item->getPrice(),
-                                   item->getDiscountPercent(), qty);
-                cout << "Item added successfully.\n";
-            } else if (action == 2) {
+                if (!item) { cout << "Item not found.\n"; continue; }
+                int qty = readInt("Quantity: ", 1, 1000);
+                order += OrderItem(item->getId(), item->getName(), item->getPrice(), item->getDiscount(), qty);
+                cout << "Item added.\n";
+            } else if (action == 2) order.showCart();
+            else if (action == 3) {
                 order.showCart();
-            } else if (action == 3) {
-                if (order.isEmpty()) { cout << "Cart is empty.\n"; continue; }
-                order.showCart();
-                int id = readInt("Enter item ID to remove: ", 1, 1000000);
-                cout << (order.removeItem(id) ? "Item removed.\n" : "Item not found in cart.\n");
+                int id = readInt("Item ID to remove: ", 1, 1000000);
+                cout << (order.removeItem(id) ? "Item removed.\n" : "Item not found.\n");
             } else if (action == 4) {
-                if (order.isEmpty()) { cout << "Cart is empty.\n"; continue; }
                 order.showCart();
-                int id = readInt("Enter item ID to update: ", 1, 1000000);
-                int qty = readInt("Enter new quantity: ", 1, 1000);
-                cout << (order.updateQuantity(id, qty) ? "Quantity updated.\n"
-                                                       : "Item not found in cart.\n");
+                int id = readInt("Item ID: ", 1, 1000000);
+                int qty = readInt("New quantity: ", 1, 1000);
+                cout << (order.updateQuantity(id, qty) ? "Quantity updated.\n" : "Item not found.\n");
             }
-        }
+        } while (action != 5);
     }
-
-    void generateBillFor(Order& order) {
+    void generateBill(Order& order) {
+        if (billCount >= MAX_BILLS) { cout << "Bill storage full.\n"; return; }
         Bill bill;
         bill.calculate(order);
+        bills[billCount++] = bill;
         order.setStatus("Billed");
-        bills.push_back(bill);
         displayBill(order, bill);
     }
-
-    // =========================================================
-    //  1. CUSTOMER MANAGEMENT
-    // =========================================================
     void customerMenu() {
         int ch;
         do {
-            cout << "\n------- CUSTOMER MANAGEMENT -------\n"
-                    "1. Add Customer\n2. View All Customers\n"
-                    "3. View Customer Details & Order History\n"
-                    "4. Update Customer Phone\n0. Back\n";
-            ch = readInt("Enter choice: ", 0, 4);
+            cout << "\n--- CUSTOMER MANAGEMENT ---\n1. Add customer\n2. View customers\n3. Customer details and order history\n4. Update phone\n0. Back\n";
+            ch = readInt("Choice: ", 0, 4);
             if (ch == 1) createCustomer();
-            else if (ch == 2) showCustomerList();
-            else if (ch == 3) {
-                int id = readInt("Enter customer ID: ", 1, 1000000);
+            else if (ch == 2) showCustomers();
+            else if (ch == 3 || ch == 4) {
+                int id = readInt("Customer ID: ", 1, 1000000);
                 Customer* c = findCustomer(id);
                 if (!c) { cout << "Customer not found.\n"; continue; }
-                showCustomerHistory(*c);
-            } else if (ch == 4) {
-                int id = readInt("Enter customer ID: ", 1, 1000000);
-                Customer* c = findCustomer(id);
-                if (!c) { cout << "Customer not found.\n"; continue; }
-                c->setPhone(readNonEmpty("Enter new phone: "));
-                // keep old orders' snapshot as is
-                cout << "Phone updated.\n";
+                if (ch == 4) c->setPhone(readText("New phone: "));
+                else {
+                    c->display();
+                    cout << "Order history:\n";
+                    for (int i = 0; i < orderCount; i++)
+                        if (orders[i].getCustomer().getId() == id) {
+                            cout << "Order " << orders[i].getId() << " | " << orders[i].getStatus()
+                                 << " | " << orderAmount(orders[i]) << " Tk | " << orders[i].itemsSummary() << "\n";
+                        }
+                }
             }
         } while (ch != 0);
     }
-
-    void showCustomerHistory(const Customer& c) const {
-        cout << "\n";
-        c.display();
-        cout << "\nOrder history:\n";
-        cout << left << setw(8) << "Order" << setw(11) << "Status"
-             << setw(14) << "Amount(Tk)" << "Items\n";
-        cout << string(70, '-') << "\n";
-        double total = 0;
-        bool any = false;
-        for (auto& o : orders) {
-            if (o.getCustomer().getId() != c.getId() || o.getStatus() == "Cancelled") continue;
-            any = true;
-            cout << left << setw(8) << o.getOrderId() << setw(11) << o.getStatus()
-                 << setw(14) << fixed << setprecision(2) << orderAmount(o)
-                 << o.itemsSummary() << "\n";
-            if (o.getStatus() == "Billed") total += orderAmount(o);
-        }
-        if (!any) cout << "No orders yet.\n";
-        else cout << "Total paid by this customer: " << total << " Tk\n";
-    }
-
-    // =========================================================
-    //  2. FOOD MENU MANAGEMENT
-    // =========================================================
     void foodMenuMenu() {
         int ch;
         do {
-            cout << "\n------- FOOD MENU MANAGEMENT -------\n"
-                    "1. Display Menu\n2. Add Food Item\n3. Add Beverage\n"
-                    "4. Remove Item\n5. Update Item Price\n0. Back\n";
-            ch = readInt("Enter choice: ", 0, 5);
+            cout << "\n--- FOOD MENU MANAGEMENT ---\n1. Display menu\n2. Add food\n3. Add beverage\n4. Remove item\n5. Update price\n0. Back\n";
+            ch = readInt("Choice: ", 0, 5);
             if (ch == 1) displayMenu();
             else if (ch == 2 || ch == 3) {
-                string name = readNonEmpty("Enter item name: ");
-                if (nameExists(name)) { cout << "An item with this name already exists.\n"; continue; }
-                double price = readDouble("Enter price (Tk): ", 0, 1000000);
+                if (menuCount >= MAX_MENU) { cout << "Menu storage full.\n"; continue; }
+                string name = readText("Item name: ");
+                if (nameExists(name)) { cout << "This item already exists.\n"; continue; }
+                double price = readDouble("Price: ", 0, 1000000);
                 if (ch == 2) {
-                    string type = readLine("Enter category (e.g. Snack, Dessert; Enter = Food): ");
-                    if (type.empty()) type = "Food";
-                    menu.push_back(new FoodItem(nextMenuId, name, price, type));
+                    string category = readText("Category: ");
+                    menu[menuCount++] = new FoodItem(nextMenuId, name, price, category);
                 } else {
-                    bool chilled = readYesNo("Is it a chilled drink?");
-                    menu.push_back(new Beverage(nextMenuId, name, price, chilled));
+                    bool chilled = askYesNo("Is it chilled?");
+                    menu[menuCount++] = new Beverage(nextMenuId, name, price, chilled);
                 }
-                cout << "Item added with ID " << nextMenuId++ << ".\n";
+                cout << "Item added. ID: " << nextMenuId++ << "\n";
             } else if (ch == 4) {
                 displayMenu();
-                int id = readInt("Enter item ID to remove: ", 1, 1000000);
-                bool done = false;
-                for (size_t i = 0; i < menu.size(); i++) {
-                    if (menu[i]->getId() == id) {
-                        if (readYesNo("Remove '" + menu[i]->getName() + "'?")) {
-                            delete menu[i];
-                            menu.erase(menu.begin() + i);
-                            cout << "Item removed from menu.\n";
-                        } else cout << "Cancelled.\n";
-                        done = true;
-                        break;
+                int id = readInt("Item ID to remove: ", 1, 1000000);
+                bool removed = false;
+                for (int i = 0; i < menuCount; i++) if (menu[i]->getId() == id) {
+                    if (askYesNo("Remove this item?")) {
+                        delete menu[i];
+                        for (int j = i; j < menuCount - 1; j++) menu[j] = menu[j + 1];
+                        menuCount--; removed = true; cout << "Removed.\n";
                     }
+                    break;
                 }
-                if (!done) cout << "Item not found.\n";
+                if (!removed) cout << "Item not removed or not found.\n";
             } else if (ch == 5) {
                 displayMenu();
-                int id = readInt("Enter item ID: ", 1, 1000000);
-                MenuItem* m = findMenuItem(id);
-                if (!m) { cout << "Item not found.\n"; continue; }
-                m->setPrice(readDouble("Enter new price (Tk): ", 0, 1000000));
-                cout << "Price updated.\n";
+                int id = readInt("Item ID: ", 1, 1000000);
+                MenuItem* item = findMenuItem(id);
+                if (item) item->setPrice(readDouble("New price: ", 0, 1000000));
+                else cout << "Item not found.\n";
             }
         } while (ch != 0);
     }
-
-    // =========================================================
-    //  3. ORDER MANAGEMENT
-    // =========================================================
     void orderMenu() {
         int ch;
         do {
-            cout << "\n------- ORDER MANAGEMENT -------\n"
-                    "1. Create New Order\n2. View All Orders\n3. View Order Details\n"
-                    "4. Modify Pending Order\n5. Cancel Pending Order\n0. Back\n";
-            ch = readInt("Enter choice: ", 0, 5);
+            cout << "\n--- ORDER MANAGEMENT ---\n1. Create order\n2. View all orders\n3. View order details\n4. Modify pending order\n5. Cancel pending order\n0. Back\n";
+            ch = readInt("Choice: ", 0, 5);
             if (ch == 1) {
-                Customer c = selectOrCreateCustomer();
-                Order order(nextOrderId, c);
-                editOrder(order);
-                if (order.isEmpty()) { cout << "No items ordered. Order discarded.\n"; continue; }
-                orders.push_back(order);
-                cout << "Order #" << nextOrderId++ << " saved as Pending. "
-                        "Generate its bill from Bill Management.\n";
-            } else if (ch == 2) {
-                showOrderList();
-            } else if (ch == 3) {
-                int id = readInt("Enter order ID: ", 1, 1000000);
-                Order* o = findOrder(id);
-                if (!o) { cout << "Order not found.\n"; continue; }
-                o->getCustomer().display();
-                cout << "Status      : " << o->getStatus() << "\n";
-                o->showCart();
-            } else if (ch == 4) {
-                showOrderList("Pending");
-                int id = readInt("Enter pending order ID: ", 1, 1000000);
-                Order* o = findOrder(id);
-                if (!o || o->getStatus() != "Pending") { cout << "No pending order with this ID.\n"; continue; }
-                editOrder(*o);
-                if (o->isEmpty()) { o->setStatus("Cancelled"); cout << "Order is empty, so it was cancelled.\n"; }
-            } else if (ch == 5) {
-                showOrderList("Pending");
-                int id = readInt("Enter pending order ID: ", 1, 1000000);
-                Order* o = findOrder(id);
-                if (!o || o->getStatus() != "Pending") { cout << "No pending order with this ID.\n"; continue; }
-                if (readYesNo("Cancel order #" + to_string(id) + "?")) {
-                    o->setStatus("Cancelled");
-                    cout << "Order cancelled.\n";
-                }
+                if (orderCount >= MAX_ORDERS) { cout << "Order storage full.\n"; continue; }
+                Customer c = selectCustomer();
+                orders[orderCount] = Order(nextOrderId, c);
+                editOrder(orders[orderCount]);
+                if (!orders[orderCount].isEmpty()) {
+                    cout << "Order saved. ID: " << nextOrderId << "\n";
+                    orderCount++; nextOrderId++;
+                } else cout << "Empty order discarded.\n";
+            } else if (ch == 2) showOrders();
+            else if (ch == 3 || ch == 4 || ch == 5) {
+                if (ch == 4 || ch == 5) showOrders("Pending");
+                int id = readInt("Order ID: ", 1, 1000000);
+                Order* order = findOrder(id);
+                if (!order) { cout << "Order not found.\n"; continue; }
+                if (ch == 3) { order->getCustomer().display(); cout << "Status: " << order->getStatus() << "\n"; order->showCart(); }
+                else if (order->getStatus() != "Pending") cout << "Only pending orders can be changed.\n";
+                else if (ch == 4) editOrder(*order);
+                else if (askYesNo("Cancel this order?")) order->setStatus("Cancelled");
             }
         } while (ch != 0);
     }
-
-    // =========================================================
-    //  4. BILL MANAGEMENT
-    // =========================================================
     void billMenu() {
         int ch;
         do {
-            cout << "\n------- BILL MANAGEMENT -------\n"
-                    "1. Generate Bill for Pending Order\n2. View Bill by Order ID\n"
-                    "3. View All Bills\n0. Back\n";
-            ch = readInt("Enter choice: ", 0, 3);
+            cout << "\n--- BILL MANAGEMENT ---\n1. Generate bill for pending order\n2. View bill by order ID\n3. View all bills\n0. Back\n";
+            ch = readInt("Choice: ", 0, 3);
             if (ch == 1) {
-                showOrderList("Pending");
-                int id = readInt("Enter pending order ID: ", 1, 1000000);
-                Order* o = findOrder(id);
-                if (!o) { cout << "Order not found.\n"; continue; }
-                if (o->getStatus() != "Pending") { cout << "This order is " << o->getStatus() << ".\n"; continue; }
-                generateBillFor(*o);
+                showOrders("Pending");
+                int id = readInt("Order ID: ", 1, 1000000);
+                Order* order = findOrder(id);
+                if (order && order->getStatus() == "Pending") generateBill(*order);
+                else cout << "Pending order not found.\n";
             } else if (ch == 2) {
-                int id = readInt("Enter order ID: ", 1, 1000000);
-                Order* o = findOrder(id);
-                const Bill* b = findBill(id);
-                if (!o || !b) { cout << "No bill found for this order.\n"; continue; }
-                displayBill(*o, *b);
+                int id = readInt("Order ID: ", 1, 1000000);
+                Order* order = findOrder(id); Bill* bill = findBill(id);
+                if (order && bill) displayBill(*order, *bill);
+                else cout << "Bill not found.\n";
             } else if (ch == 3) {
-                cout << "\n==================== ALL BILLS ====================\n";
-                cout << left << setw(8) << "Order" << setw(22) << "Customer"
-                     << setw(14) << "Discount" << setw(12) << "VAT" << "Grand Total\n";
-                cout << string(66, '-') << "\n";
-                if (bills.empty()) cout << "No bills yet.\n";
-                for (auto& b : bills)
-                    cout << left << setw(8) << b.getOrderId() << setw(22) << b.getCustomerName()
-                         << setw(14) << fixed << setprecision(2) << b.getTotalDiscount()
-                         << setw(12) << b.getVat() << b.getGrandTotal() << "\n";
+                cout << "\nALL BILLS\n";
+                for (int i = 0; i < billCount; i++)
+                    cout << "Order " << bills[i].getOrderId() << " | " << bills[i].getCustomerName()
+                         << " | Discount: " << bills[i].getDiscount() << " | VAT: " << bills[i].getVat()
+                         << " | Total: " << bills[i].getGrandTotal() << " Tk\n";
+                if (billCount == 0) cout << "No bills yet.\n";
             }
         } while (ch != 0);
     }
-
-    // =========================================================
-    //  5. STAFF MANAGEMENT
-    // =========================================================
-    void showStaff() const {
-        cout << "\n================ STAFF LIST ================\n";
-        cout << left << setw(8) << "ID" << setw(24) << "Name"
-             << setw(12) << "Role" << "Salary\n";
-        cout << string(55, '-') << "\n";
-        if (staff.empty()) cout << "No staff.\n";
-        for (auto* e : staff) e->showRole();   // polymorphism
-    }
-
     void staffMenu() {
         int ch;
         do {
-            cout << "\n------- STAFF MANAGEMENT -------\n"
-                    "1. Add Staff\n2. Remove Staff\n3. View All Staff\n"
-                    "4. Total Monthly Payroll\n0. Back\n";
-            ch = readInt("Enter choice: ", 0, 4);
+            cout << "\n--- STAFF MANAGEMENT ---\n1. Add staff\n2. Remove staff\n3. View staff\n4. Total payroll\n0. Back\n";
+            ch = readInt("Choice: ", 0, 4);
             if (ch == 1) {
+                if (staffCount >= MAX_STAFF) { cout << "Staff storage full.\n"; continue; }
                 cout << "1. Manager\n2. Cashier\n3. Waiter\n";
-                int t = readInt("Role: ", 1, 3);
-                string name = readNonEmpty("Enter name: ");
-                Employee* e = nullptr;
-                if (t == 1) {
-                    double s = readDouble("Monthly salary (Tk): ", 0, 10000000);
-                    double b = readDouble("Bonus (Tk): ", 0, 10000000);
-                    e = new Manager(name, nextStaffId, s, b);
-                } else if (t == 2) {
-                    double r = readDouble("Hourly rate (Tk): ", 0, 100000);
-                    int h = readInt("Working hours (month): ", 0, 744);
-                    e = new Cashier(name, nextStaffId, r, h);
+                int role = readInt("Role: ", 1, 3);
+                string name = readText("Name: ");
+                if (role == 1) {
+                    double salary = readDouble("Monthly salary: ", 0, 10000000);
+                    double bonus = readDouble("Bonus: ", 0, 10000000);
+                    staff[staffCount++] = new Manager(name, nextStaffId, salary, bonus);
+                } else if (role == 2) {
+                    double rate = readDouble("Hourly rate: ", 0, 100000);
+                    int hours = readInt("Monthly hours: ", 0, 744);
+                    staff[staffCount++] = new Cashier(name, nextStaffId, rate, hours);
                 } else {
-                    double w = readDouble("Daily wage (Tk): ", 0, 100000);
-                    int d = readInt("Working days (month): ", 0, 31);
-                    e = new Waiter(name, nextStaffId, w, d);
+                    double wage = readDouble("Daily wage: ", 0, 100000);
+                    int days = readInt("Working days: ", 0, 31);
+                    staff[staffCount++] = new Waiter(name, nextStaffId, wage, days);
                 }
-                staff.push_back(e);
-                cout << "Staff added. ID = " << nextStaffId++ << "\n";
+                cout << "Staff added. ID: " << nextStaffId++ << "\n";
             } else if (ch == 2) {
-                showStaff();
-                int id = readInt("Enter staff ID to remove: ", 1, 1000000);
-                bool done = false;
-                for (size_t i = 0; i < staff.size(); i++) {
-                    if (staff[i]->getEmployeeId() == id) {
-                        if (readYesNo("Remove " + staff[i]->getName() + "?")) {
-                            delete staff[i];
-                            staff.erase(staff.begin() + i);
-                            cout << "Staff removed.\n";
-                        } else cout << "Cancelled.\n";
-                        done = true;
-                        break;
+                for (int i = 0; i < staffCount; i++) staff[i]->display();
+                int id = readInt("Staff ID to remove: ", 1, 1000000);
+                bool removed = false;
+                for (int i = 0; i < staffCount; i++) if (staff[i]->getId() == id) {
+                    if (askYesNo("Remove this staff member?")) {
+                        delete staff[i];
+                        for (int j = i; j < staffCount - 1; j++) staff[j] = staff[j + 1];
+                        staffCount--; removed = true;
                     }
+                    break;
                 }
-                if (!done) cout << "Staff not found.\n";
-            } else if (ch == 3) {
-                showStaff();
-            } else if (ch == 4) {
+                cout << (removed ? "Staff removed.\n" : "Staff not removed or not found.\n");
+            } else if (ch == 3 || ch == 4) {
                 double total = 0;
-                for (auto* e : staff) total += e->calculateSalary();
-                cout << "Total staff: " << staff.size()
-                     << " | Total payroll: " << fixed << setprecision(2) << total << " Tk\n";
+                for (int i = 0; i < staffCount; i++) {
+                    staff[i]->display();
+                    total += staff[i]->calculateSalary();
+                }
+                if (ch == 4) cout << "Total payroll: " << fixed << setprecision(2) << total << " Tk\n";
             }
         } while (ch != 0);
     }
-
-    // =========================================================
-    //  6. DISCOUNT MANAGEMENT
-    // =========================================================
     void discountMenu() {
         int ch;
         do {
-            cout << "\n------- DISCOUNT MANAGEMENT -------\n"
-                    "1. Add Discount on a Specific Food Item\n"
-                    "2. Remove Discount from an Item\n"
-                    "3. View Discounted Items\n"
-                    "4. View Bulk (Bill Amount) Discount Rules\n0. Back\n";
-            ch = readInt("Enter choice: ", 0, 4);
-            if (ch == 1) {
+            cout << "\n--- DISCOUNT MANAGEMENT ---\n1. Add item discount\n2. Remove item discount\n3. View discounted items\n4. View bulk discount rules\n0. Back\n";
+            ch = readInt("Choice: ", 0, 4);
+            if (ch == 1 || ch == 2) {
                 displayMenu();
-                int id = readInt("Enter item ID: ", 1, 1000000);
-                MenuItem* m = findMenuItem(id);
-                if (!m) { cout << "Item not found.\n"; continue; }
-                double d = readDouble("Discount percent (0-100): ", 0, 100);
-                m->setDiscountPercent(d);
-                cout << fixed << setprecision(2) << m->getName() << " now has " << d
-                     << "% discount (new price " << m->getDiscountedPrice() << " Tk).\n";
-            } else if (ch == 2) {
-                int id = readInt("Enter item ID: ", 1, 1000000);
-                MenuItem* m = findMenuItem(id);
-                if (!m) { cout << "Item not found.\n"; continue; }
-                m->setDiscountPercent(0);
-                cout << "Discount removed from " << m->getName() << ".\n";
+                int id = readInt("Item ID: ", 1, 1000000);
+                MenuItem* item = findMenuItem(id);
+                if (!item) cout << "Item not found.\n";
+                else if (ch == 1) item->setDiscount(readDouble("Discount percent (0-100): ", 0, 100));
+                else item->setDiscount(0);
             } else if (ch == 3) {
-                bool any = false;
-                cout << "\n";
-                MenuItem::printHeader();
-                for (auto* m : menu)
-                    if (m->getDiscountPercent() > 0) { m->displayDetails(); any = true; }
-                if (!any) cout << "No discounted items.\n";
+                bool found = false;
+                for (int i = 0; i < menuCount; i++) if (menu[i]->getDiscount() > 0) { menu[i]->display(); found = true; }
+                if (!found) cout << "No discounted items.\n";
             } else if (ch == 4) {
-                cout << "\nBulk discount (on subtotal):\n"
-                        "  1000 Tk or more -> 2%\n"
-                        "  3000 Tk or more -> 5%\n"
-                        "  5000 Tk or more -> 10%\n"
-                        "VAT: 5% on subtotal.\n";
+                cout << "1000 Tk or more: 2%\n3000 Tk or more: 5%\n5000 Tk or more: 10%\nVAT: 5%\n";
             }
         } while (ch != 0);
     }
-
-    // =========================================================
-    //  7. SEARCH INFORMATION   (function overloading)
-    // =========================================================
+    // Function overloading: search by ID and by name
     void searchFood(int id) {
-        MenuItem* m = findMenuItem(id);
-        if (!m) { cout << "\nNo item found with this ID.\n"; return; }
-        cout << "\nItem found:\n";
-        MenuItem::printHeader();
-        m->displayDetails();
+        MenuItem* item = findMenuItem(id);
+        if (item) item->display(); else cout << "Item not found.\n";
     }
-
-    void searchFood(const string& keyword) {
+    void searchFood(string name) {
         bool found = false;
-        string k = toLower(keyword);
-        for (auto* m : menu) {
-            if (toLower(m->getName()).find(k) != string::npos) {
-                if (!found) { cout << "\n"; MenuItem::printHeader(); }
-                m->displayDetails();
-                found = true;
-            }
-        }
-        if (!found) cout << "\nNo item found with this name.\n";
+        for (int i = 0; i < menuCount; i++)
+            if (lowerText(menu[i]->getName()).find(lowerText(name)) != string::npos) { menu[i]->display(); found = true; }
+        if (!found) cout << "Item not found.\n";
     }
-
-    void searchCustomer(const string& keyword) const {
-        string k = toLower(keyword);
-        bool found = false;
-        for (int customerIndex = 0; customerIndex < customerCount; customerIndex++) {
-            const Customer& c = customers[customerIndex];
-            if (toLower(c.getName()).find(k) != string::npos ||
-                c.getPhone().find(keyword) != string::npos) {
-                cout << "\n";
-                showCustomerHistory(c);
-                found = true;
-            }
-        }
-        if (!found) cout << "\nNo customer found.\n";
-    }
-
     void searchMenu() {
         int ch;
         do {
-            cout << "\n------- SEARCH INFORMATION -------\n"
-                    "1. Search Food by ID\n2. Search Food by Name\n"
-                    "3. Search Customer (name or phone)\n4. Search Order by ID\n"
-                    "5. Search Staff by Name\n0. Back\n";
-            ch = readInt("Enter choice: ", 0, 5);
-            if (ch == 1) searchFood(readInt("Enter item ID: ", 1, 1000000));
-            else if (ch == 2) searchFood(readNonEmpty("Enter item name: "));
-            else if (ch == 3) searchCustomer(readNonEmpty("Enter name or phone: "));
-            else if (ch == 4) {
-                int id = readInt("Enter order ID: ", 1, 1000000);
-                Order* o = findOrder(id);
-                if (!o) { cout << "Order not found.\n"; continue; }
-                o->getCustomer().display();
-                cout << "Status      : " << o->getStatus() << "\n";
-                o->showCart();
+            cout << "\n--- SEARCH INFORMATION ---\n1. Food by ID\n2. Food by name\n3. Customer by name\n4. Order by ID\n5. Staff by name\n0. Back\n";
+            ch = readInt("Choice: ", 0, 5);
+            if (ch == 1) searchFood(readInt("Food ID: ", 1, 1000000));
+            else if (ch == 2) searchFood(readText("Food name: "));
+            else if (ch == 3) {
+                string key = lowerText(readText("Customer name: ")); bool found = false;
+                for (int i = 0; i < customerCount; i++)
+                    if (lowerText(customers[i].getName()).find(key) != string::npos) { customers[i].display(); found = true; }
+                if (!found) cout << "Customer not found.\n";
+            } else if (ch == 4) {
+                int id = readInt("Order ID: ", 1, 1000000); Order* o = findOrder(id);
+                if (o) { o->getCustomer().display(); cout << "Status: " << o->getStatus() << "\n"; o->showCart(); }
+                else cout << "Order not found.\n";
             } else if (ch == 5) {
-                string k = toLower(readNonEmpty("Enter staff name: "));
-                bool found = false;
-                for (auto* e : staff)
-                    if (toLower(e->getName()).find(k) != string::npos) { e->showRole(); found = true; }
-                if (!found) cout << "No staff found.\n";
+                string key = lowerText(readText("Staff name: ")); bool found = false;
+                for (int i = 0; i < staffCount; i++) if (lowerText(staff[i]->getName()).find(key) != string::npos) { staff[i]->display(); found = true; }
+                if (!found) cout << "Staff not found.\n";
             }
         } while (ch != 0);
     }
-
-    // =========================================================
-    //  8. REPORTS
-    // =========================================================
-    void customerOrderReport() const {
-        cout << "\n=========================== CUSTOMER ORDER REPORT ===========================\n";
-        cout << left << setw(6) << "CID" << setw(18) << "Customer" << setw(8) << "Order"
-             << setw(11) << "Status" << setw(13) << "Amount(Tk)" << "Items\n";
-        cout << string(80, '-') << "\n";
-        bool any = false;
-        double grand = 0;
-        for (int customerIndex = 0; customerIndex < customerCount; customerIndex++) {
-            const Customer& c = customers[customerIndex];
-            double paid = 0;
-            bool printedName = false;
-            for (auto& o : orders) {
-                if (o.getCustomer().getId() != c.getId() || o.getStatus() == "Cancelled") continue;
-                any = true;
-                cout << left << setw(6) << (printedName ? "" : to_string(c.getId()))
-                     << setw(18) << (printedName ? "" : c.getName())
-                     << setw(8) << o.getOrderId() << setw(11) << o.getStatus()
-                     << setw(13) << fixed << setprecision(2) << orderAmount(o)
-                     << o.itemsSummary() << "\n";
-                printedName = true;
-                if (o.getStatus() == "Billed") paid += orderAmount(o);
-            }
-            if (printedName) {
-                cout << "      -> Total paid by " << c.getName() << ": " << paid << " Tk\n";
-                grand += paid;
-            }
-        }
-        if (!any) cout << "No orders yet.\n";
-        else cout << string(80, '-') << "\nTotal received from all customers: " << grand << " Tk\n";
-    }
-
-    void salesSummary() const {
-        double revenue = 0, vat = 0, disc = 0;
-        for (auto& b : bills) {
-            revenue += b.getGrandTotal();
-            vat += b.getVat();
-            disc += b.getTotalDiscount();
-        }
-        int pending = 0, cancelled = 0;
-        for (auto& o : orders) {
-            if (o.getStatus() == "Pending") pending++;
-            if (o.getStatus() == "Cancelled") cancelled++;
-        }
-        cout << "\n============= DAILY SALES REPORT =============\n";
-        cout << "Total Customers      : " << customerCount << "\n";
-        cout << "Bills Generated      : " << bills.size() << "\n";
-        cout << "Pending Orders       : " << pending << "\n";
-        cout << "Cancelled Orders     : " << cancelled << "\n";
-        cout << fixed << setprecision(2);
-        cout << "Total Sales          : " << revenue << " Tk\n";
-        cout << "Total VAT Collected  : " << vat << " Tk\n";
-        cout << "Total Discount Given : " << disc << " Tk\n";
-        cout << "Average Bill         : " << (bills.empty() ? 0.0 : revenue / bills.size()) << " Tk\n";
-        cout << "==============================================\n";
-    }
-
-    void mostOrderedItem() const {
-        map<string, int> count;
-        for (auto& o : orders) {
-            if (o.getStatus() == "Cancelled") continue;
-            for (int i = 0; i < o.getItemCount(); i++)
-                count[o.getItem(i).getItemName()] += o.getItem(i).getQuantity();
-        }
-        if (count.empty()) { cout << "\nNo orders have been placed yet.\n"; return; }
-        vector<pair<string, int>> v(count.begin(), count.end());
-        sort(v.begin(), v.end(), [](const pair<string, int>& a, const pair<string, int>& b) { return a.second > b.second; });
-        cout << "\n-------- MOST ORDERED ITEMS --------\n";
-        for (size_t i = 0; i < v.size() && i < 3; i++)
-            cout << i + 1 << ". " << left << setw(20) << v[i].first
-                 << "Qty: " << v[i].second << "\n";
-    }
-
-    void reportMenu() {
+    void reportsMenu() {
         int ch;
         do {
-            cout << "\n------- GENERATE REPORTS -------\n"
-                    "1. Customer-wise Order Report (who ordered what, how much)\n"
-                    "2. Daily Sales Report\n3. Most Ordered Items\n"
-                    "4. Staff & Payroll Report\n0. Back\n";
-            ch = readInt("Enter choice: ", 0, 4);
-            if (ch == 1) customerOrderReport();
-            else if (ch == 2) salesSummary();
-            else if (ch == 3) mostOrderedItem();
-            else if (ch == 4) {
-                showStaff();
-                double total = 0;
-                for (auto* e : staff) total += e->calculateSalary();
-                cout << "Total payroll: " << fixed << setprecision(2) << total << " Tk\n";
+            cout << "\n--- GENERATE REPORTS ---\n1. Customer-wise order report\n2. Daily sales report\n3. Most ordered item\n4. Staff and payroll report\n0. Back\n";
+            ch = readInt("Choice: ", 0, 4);
+            if (ch == 1) {
+                for (int i = 0; i < customerCount; i++) {
+                    cout << "\n" << customers[i].getName() << " (ID " << customers[i].getId() << ")\n";
+                    for (int j = 0; j < orderCount; j++)
+                        if (orders[j].getCustomer().getId() == customers[i].getId())
+                            cout << "Order " << orders[j].getId() << " | " << orders[j].getStatus()
+                                 << " | " << orderAmount(orders[j]) << " Tk | " << orders[j].itemsSummary() << "\n";
+                }
+            } else if (ch == 2) {
+                double sales = 0, vat = 0, discount = 0;
+                int pending = 0, cancelled = 0;
+                for (int i = 0; i < billCount; i++) {
+                    sales += bills[i].getGrandTotal();
+                    vat += bills[i].getVat();
+                    discount += bills[i].getDiscount();
+                }
+                for (int i = 0; i < orderCount; i++) {
+                    if (orders[i].getStatus() == "Pending") pending++;
+                    if (orders[i].getStatus() == "Cancelled") cancelled++;
+                }
+                cout << "\n============= DAILY SALES REPORT =============\n";
+                cout << "Total Customers      : " << customerCount << "\n";
+                cout << "Bills Generated      : " << billCount << "\n";
+                cout << "Pending Orders       : " << pending << "\n";
+                cout << "Cancelled Orders     : " << cancelled << "\n";
+                cout << fixed << setprecision(2);
+                cout << "Total Sales          : " << sales << " Tk\n";
+                cout << "Total VAT Collected  : " << vat << " Tk\n";
+                cout << "Total Discount Given : " << discount << " Tk\n";
+                cout << "Average Bill         : " << (billCount == 0 ? 0.0 : sales / billCount) << " Tk\n";
+                cout << "==============================================\n";
+            } else if (ch == 3) {
+                string topNames[3];
+                int topCounts[3] = {0, 0, 0};
+                for (int i = 0; i < orderCount; i++) {
+                    if (orders[i].getStatus() == "Cancelled") continue;
+                    for (int j = 0; j < orders[i].getItemCount(); j++) {
+                        string itemName = orders[i].getItem(j).getName();
+                        bool alreadySelected = false;
+                        for (int k = 0; k < 3; k++)
+                            if (topNames[k] == itemName) alreadySelected = true;
+                        if (alreadySelected) continue;
+                        int totalQuantity = 0;
+                        for (int a = 0; a < orderCount; a++) {
+                            if (orders[a].getStatus() == "Cancelled") continue;
+                            for (int b = 0; b < orders[a].getItemCount(); b++)
+                                if (orders[a].getItem(b).getName() == itemName)
+                                    totalQuantity += orders[a].getItem(b).getQuantity();
+                        }
+                        for (int k = 0; k < 3; k++) {
+                            if (totalQuantity > topCounts[k]) {
+                                for (int m = 2; m > k; m--) {
+                                    topCounts[m] = topCounts[m - 1];
+                                    topNames[m] = topNames[m - 1];
+                                }
+                                topCounts[k] = totalQuantity;
+                                topNames[k] = itemName;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (topCounts[0] == 0) cout << "No ordered items yet.\n";
+                else {
+                    cout << "\n-------- MOST ORDERED ITEMS --------\n";
+                    for (int i = 0; i < 3; i++)
+                        if (topCounts[i] > 0)
+                            cout << i + 1 << ". " << topNames[i] << " | Quantity: " << topCounts[i] << "\n";
+                }
+            } else if (ch == 4) {
+                double payroll = 0;
+                for (int i = 0; i < staffCount; i++) { staff[i]->display(); payroll += staff[i]->calculateSalary(); }
+                cout << "Total payroll: " << fixed << setprecision(2) << payroll << " Tk\n";
             }
         } while (ch != 0);
     }
-
-    // =========================================================
-    //  9. GENERATE BILL (quick: take order and bill at once)
-    // =========================================================
     void quickOrderAndBill() {
-        Customer c = selectOrCreateCustomer();
-        Order order(nextOrderId, c);
-        editOrder(order);
-        if (order.isEmpty()) { cout << "No items were ordered.\n"; return; }
-        orders.push_back(order);
-        Order& saved = orders.back();
+        if (orderCount >= MAX_ORDERS) { cout << "Order storage full.\n"; return; }
+        Customer c = selectCustomer();
+        orders[orderCount] = Order(nextOrderId, c);
+        editOrder(orders[orderCount]);
+        if (orders[orderCount].isEmpty()) { cout << "No items ordered.\n"; return; }
+        orderCount++;
+        Order& order = orders[orderCount - 1];
         nextOrderId++;
-        saved.showCart();
-        if (readYesNo("\nProceed to generate bill?")) {
-            generateBillFor(saved);
-        } else {
-            cout << "Bill not generated. Order #" << saved.getOrderId()
-                 << " is kept as Pending (bill it later from Bill Management).\n";
-        }
+        if (askYesNo("Generate bill now?")) generateBill(order);
+        else cout << "Order saved as Pending.\n";
     }
-
-    void login() const {
-        cout << "============================================\n";
-        cout << "       HELIX RESTAURANT MANAGEMENT\n";
-        cout << "============================================\n";
-        for (int attempt = 1; attempt <= 3; attempt++) {
-            string u = readLine("Username: ");
-            string p = readLine("Password: ");
-            if (u == "helix" && p == "1234") {
-                cout << "\nLogin successful. Welcome!\n";
-                return;
-            }
-            cout << "Invalid username or password. (" << attempt << "/3)\n";
-        }
-        cout << "Too many failed attempts. Program closed.\n";
-        exit(0);
-    }
-
 public:
-    Restaurant() : customerCount(0), nextMenuId(13), nextStaffId(103), nextCustomerId(1), nextOrderId(1001) {
+    Restaurant() : menuCount(0), staffCount(0), customerCount(0), orderCount(0), billCount(0),
+                   nextMenuId(13), nextStaffId(103), nextCustomerId(1), nextOrderId(1001) {
         initializeData();
     }
-
-    Restaurant(const Restaurant&) = delete;
-    Restaurant& operator=(const Restaurant&) = delete;
-
     ~Restaurant() {
-        for (auto* m : menu) delete m;
-        for (auto* e : staff) delete e;
+        for (int i = 0; i < menuCount; i++) delete menu[i];
+        for (int i = 0; i < staffCount; i++) delete staff[i];
     }
-
     void run() {
-        login();
+        cout << "====================================\nHELIX RESTAURANT MANAGEMENT SYSTEM\n====================================\n";
+        string username = readText("Username: ");
+        string password = readText("Password: ");
+        if (username != "helix" || password != "1234") { cout << "Login failed.\n"; return; }
         int choice;
         do {
-            cout << "\n============== HELIX RESTAURANT ==============\n"
-                    " 1. Customer Management\n"
-                    " 2. Food Menu Management\n"
-                    " 3. Order Management\n"
-                    " 4. Bill Management\n"
-                    " 5. Staff Management\n"
-                    " 6. Discount Management\n"
-                    " 7. Search Information\n"
-                    " 8. Generate Reports\n"
-                    " 9. Generate Bill (Take Order & Bill Now)\n"
-                    "10. Exit\n";
-            choice = readInt("Enter your choice: ", 1, 10);
-            switch (choice) {
-                case 1: customerMenu(); break;
-                case 2: foodMenuMenu(); break;
-                case 3: orderMenu(); break;
-                case 4: billMenu(); break;
-                case 5: staffMenu(); break;
-                case 6: discountMenu(); break;
-                case 7: searchMenu(); break;
-                case 8: reportMenu(); break;
-                case 9: quickOrderAndBill(); break;
-                case 10: cout << "\nThank you for visiting HELIX Restaurant!\n"; break;
-            }
+            cout << "\n============== MAIN MENU ==============\n"
+                 << "1. Customer Management\n2. Food Menu Management\n3. Order Management\n"
+                 << "4. Bill Management\n5. Staff Management\n6. Discount Management\n"
+                 << "7. Search Information\n8. Generate Reports\n9. Generate Bill (Quick Order)\n10. Exit\n";
+            choice = readInt("Enter choice: ", 1, 10);
+            if (choice == 1) customerMenu();
+            else if (choice == 2) foodMenuMenu();
+            else if (choice == 3) orderMenu();
+            else if (choice == 4) billMenu();
+            else if (choice == 5) staffMenu();
+            else if (choice == 6) discountMenu();
+            else if (choice == 7) searchMenu();
+            else if (choice == 8) reportsMenu();
+            else if (choice == 9) quickOrderAndBill();
         } while (choice != 10);
+        cout << "Thank you for using HELIX Restaurant Management System.\n";
     }
 };
 
 int main() {
-    cout << fixed << setprecision(2);
     Restaurant restaurant;
     restaurant.run();
     return 0;
