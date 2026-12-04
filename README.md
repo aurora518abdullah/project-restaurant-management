@@ -445,7 +445,8 @@ class Restaurant {
 private:
     vector<MenuItem*> menu;
     vector<Employee*> staff;
-    vector<Customer> customers;
+    Customer customers[100]; // Object array for customer records
+    int customerCount;
     vector<Order> orders;
     vector<Bill> bills;
 
@@ -457,7 +458,7 @@ private:
         return nullptr;
     }
     Customer* findCustomer(int id) {
-        for (auto& c : customers) if (c.getId() == id) return &c;
+        for (int i = 0; i < customerCount; i++) if (customers[i].getId() == id) return &customers[i];
         return nullptr;
     }
     Order* findOrder(int id) {
@@ -510,11 +511,12 @@ private:
 
     void showCustomerList() const {
         cout << "\n================= CUSTOMER LIST =================\n";
-        if (customers.empty()) { cout << "No customers yet.\n"; return; }
+        if (customerCount == 0) { cout << "No customers yet.\n"; return; }
         cout << left << setw(6) << "ID" << setw(24) << "Name"
              << setw(16) << "Phone" << "Orders\n";
         cout << string(56, '-') << "\n";
-        for (auto& c : customers) {
+        for (int customerIndex = 0; customerIndex < customerCount; customerIndex++) {
+            const Customer& c = customers[customerIndex];
             int cnt = 0;
             for (auto& o : orders)
                 if (o.getCustomer().getId() == c.getId() && o.getStatus() != "Cancelled") cnt++;
@@ -545,7 +547,7 @@ private:
     Customer selectOrCreateCustomer() {
         cout << "\n1. New customer\n2. Existing customer\n";
         int c = readInt("Choose: ", 1, 2);
-        if (c == 2 && !customers.empty()) {
+        if (c == 2 && customerCount > 0) {
             showCustomerList();
             while (true) {
                 int id = readInt("Enter customer ID (0 = create new): ", 0, 1000000);
@@ -565,7 +567,8 @@ private:
         string phone = readLine("Enter phone number (Enter to skip): ");
         Customer cu = phone.empty() ? Customer(nextCustomerId++, name)
                                     : Customer(nextCustomerId++, name, phone);
-        customers.push_back(cu);
+        if (customerCount >= 100) { cout << "Customer storage is full.\n"; return Customer(); }
+        customers[customerCount++] = cu;
         cout << "Customer added. ID = " << cu.getId() << "\n";
         return cu;
     }
@@ -934,7 +937,8 @@ private:
     void searchCustomer(const string& keyword) const {
         string k = toLower(keyword);
         bool found = false;
-        for (auto& c : customers) {
+        for (int customerIndex = 0; customerIndex < customerCount; customerIndex++) {
+            const Customer& c = customers[customerIndex];
             if (toLower(c.getName()).find(k) != string::npos ||
                 c.getPhone().find(keyword) != string::npos) {
                 cout << "\n";
@@ -983,7 +987,8 @@ private:
         cout << string(80, '-') << "\n";
         bool any = false;
         double grand = 0;
-        for (auto& c : customers) {
+        for (int customerIndex = 0; customerIndex < customerCount; customerIndex++) {
+            const Customer& c = customers[customerIndex];
             double paid = 0;
             bool printedName = false;
             for (auto& o : orders) {
@@ -1019,7 +1024,7 @@ private:
             if (o.getStatus() == "Cancelled") cancelled++;
         }
         cout << "\n============= DAILY SALES REPORT =============\n";
-        cout << "Total Customers      : " << customers.size() << "\n";
+        cout << "Total Customers      : " << customerCount << "\n";
         cout << "Bills Generated      : " << bills.size() << "\n";
         cout << "Pending Orders       : " << pending << "\n";
         cout << "Cancelled Orders     : " << cancelled << "\n";
@@ -1105,7 +1110,7 @@ private:
     }
 
 public:
-    Restaurant() : nextMenuId(13), nextStaffId(103), nextCustomerId(1), nextOrderId(1001) {
+    Restaurant() : customerCount(0), nextMenuId(13), nextStaffId(103), nextCustomerId(1), nextOrderId(1001) {
         initializeData();
     }
 
