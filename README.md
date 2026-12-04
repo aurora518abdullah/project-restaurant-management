@@ -1,143 +1,141 @@
-#include <iostream>
-#include <iomanip>
-#include <string>
-#include <cctype>
+#include<bits/stdc++.h>
 using namespace std;
-
-const int MAX_MENU = 100;
-const int MAX_STAFF = 100;
-const int MAX_CUSTOMERS = 200;
-const int MAX_ORDERS = 300;
-const int MAX_BILLS = 300;
-const int MAX_ORDER_ITEMS = 50;
+#define ci const int
+ci MAX_MENU = 100;
+ci MAX_STAFF = 100;
+ci MAX_CUSTOMERS = 200;
+ci MAX_ORDERS = 300;
+ci MAX_BILLS = 300;
+ci MAX_ORDER_ITEMS = 50;
 const double VAT_RATE = 0.05;
 
-int readInt(string message, int low, int high) {
+int readInt(string message,int low, int high)
+{
     int value;
-    while (true) {
-        cout << message;
-        if (cin >> value && value >= low && value <= high) {
-            cin.ignore(10000, '\n');
+    while(true)
+    {
+        cout<<message;
+        if(cin>>value&& value>=low && value<=high) 
+        {
+            cin.ignore(10000,'\n');
             return value;
         }
-        cout << "Invalid input. Try again.\n";
+        cout<<"Invalid input. Try again."<<endl;
         cin.clear();
         cin.ignore(10000, '\n');
     }
 }
 
-double readDouble(string message, double low, double high) {
+double readDouble(string message,double low,double high) 
+{
     double value;
-    while (true) {
-        cout << message;
-        if (cin >> value && value >= low && value <= high) {
-            cin.ignore(10000, '\n');
+    while(true){
+        cout<<message;
+        if(cin>>value&& value >=low && value<=high){
+            cin.ignore(10000,'\n');
             return value;
         }
-        cout << "Invalid input. Try again.\n";
+        cout<<"Invalid input. Try again."<<endl;
         cin.clear();
-        cin.ignore(10000, '\n');
+        cin.ignore(10000,'\n');
     }
 }
 
-string readText(string message) {
+string readText(string message){
     string value;
-    cout << message;
-    getline(cin, value);
-    while (value.empty()) {
-        cout << "Input cannot be empty. Try again: ";
-        getline(cin, value);
+    cout<<message;
+    getline(cin,value);
+    while(value.empty()){
+        cout<<"Input cannot be empty. Try again: ";
+        getline(cin,value);
     }
     return value;
 }
 
-bool askYesNo(string message) {
+bool askYesNo(string message){
     char answer;
-    cout << message << " (Y/N): ";
-    cin >> answer;
-    cin.ignore(10000, '\n');
-    return answer == 'Y' || answer == 'y';
+    cout <<message<<" (Y/N): ";
+    cin>>answer;
+    cin.ignore(10000,'\n');
+    return answer=='Y'|| answer=='y';
 }
 
-string lowerText(string value) {
-    for (int i = 0; i < (int)value.length(); i++)
-        value[i] = (char)tolower((unsigned char)value[i]);
+string lowerText(string value){
+    for(int i=0;i<(int)value.length();i++)
+        value[i]=(char)tolower((unsigned char)value[i]);
     return value;
 }
-
-// Abstract base class: MenuItem
-class MenuItem {
+class MenuItem{
 private:
     int id;
     string name;
     double price;
     double discount;
 public:
-    MenuItem() : id(0), name(""), price(0), discount(0) {}
-    MenuItem(int i, string n, double p) : id(i), name(n), price(p), discount(0) {}
-    int getId() const { return id; }
-    string getName() const { return name; }
-    double getPrice() const { return price; }
-    double getDiscount() const { return discount; }
-    double getDiscountedPrice() const { return price - price * discount / 100.0; }
-    void setPrice(double p) { if (p >= 0) price = p; }
-    void setDiscount(double d) { if (d >= 0 && d <= 100) discount = d; }
-    void printRow(string category) const {
-        cout << left << setw(6) << id << setw(22) << name << setw(18) << category
-             << setw(12) << fixed << setprecision(2) << price << discount << "%\n";
+    MenuItem():id(0),name(""),price(0),discount(0){}
+    MenuItem(int i,string n,double p):id(i),name(n),price(p),discount(0){}
+    int getId() const{return id;}
+    string getName() const{return name;}
+    double getPrice() const{return price;}
+    double getDiscount() const {return discount;}
+    double getDiscountedPrice() const{return price-price*discount/100.0;}
+    void setPrice(double p) {if(p>=0) price=p;}
+    void setDiscount(double d){if(d>=0 &&d<=100) discount=d;}
+    void printRow(string category) const{
+        cout<<left<<setw(6)<<id<<setw(22)<<name<<setw(18)<<category
+             <<setw(12)<<fixed<<setprecision(2)<<price<<discount<<"%\n";
     }
-    virtual void display() const = 0;
-    virtual ~MenuItem() {}
+    virtual void display() const=0;
+    virtual ~MenuItem(){}
 };
 
-class FoodItem : public MenuItem {
+class FoodItem:public MenuItem{
 private:
     string category;
 public:
-    FoodItem() : MenuItem(), category("Food") {}
-    FoodItem(int id, string name, double price) : MenuItem(id, name, price), category("Food") {}
-    FoodItem(int id, string name, double price, string type) : MenuItem(id, name, price), category(type) {}
-    void display() const { printRow(category); }
+    FoodItem():MenuItem(),category("Food"){}
+    FoodItem(int id,string name,double price):MenuItem(id,name,price),category("Food"){}
+    FoodItem(int id,string name,double price,string type):MenuItem(id,name,price),category(type) {}
+    void display() const{printRow(category);}
 };
 
-class Beverage : public MenuItem {
+class Beverage:public MenuItem{
 private:
     bool chilled;
 public:
-    Beverage() : MenuItem(), chilled(false) {}
-    Beverage(int id, string name, double price, bool cold) : MenuItem(id, name, price), chilled(cold) {}
-    void display() const { printRow(chilled ? "Chilled Drink" : "Beverage"); }
+    Beverage():MenuItem(),chilled(false){}
+    Beverage(int id,string name,double price,bool cold):MenuItem(id,name,price),chilled(cold){}
+    void display()const{printRow(chilled ?"Chilled Drink":"Beverage");}
 };
 
-// Abstract base class: Employee
-class Employee {
+class Employee{
 private:
     string name;
     int id;
 public:
-    Employee() : name(""), id(0) {}
-    Employee(string n, int i) : name(n), id(i) {}
-    string getName() const { return name; }
-    int getId() const { return id; }
-    virtual double calculateSalary() const = 0;
-    virtual string getRole() const = 0;
-    virtual void display() const {
-        cout << left << setw(8) << id << setw(24) << name << setw(12) << getRole()
-             << fixed << setprecision(2) << calculateSalary() << " Tk\n";
+    Employee():name(""),id(0){}
+    Employee(string n,int i):name(n),id(i){}
+    string getName()const{return name;}
+    int getId() const{return id;}
+    virtual double calculateSalary() const=0;
+    virtual string getRole() const =0;
+    virtual void display() const{
+        cout<<left<<setw(8)<<id<<setw(24)<<name<<setw(12)<<getRole()
+             <<fixed<<setprecision(2)<<calculateSalary()<<" Tk"<<endl;
     }
-    virtual ~Employee() {}
+    virtual ~Employee(){}
 };
 
-class Manager : public Employee {
+class Manager:public Employee{
 private:
-    double salary, bonus;
+    double salary,bonus;
 public:
-    Manager(string n, int id, double s, double b) : Employee(n, id), salary(s), bonus(b) {}
-    double calculateSalary() const { return salary + bonus; }
-    string getRole() const { return "Manager"; }
+    Manager(string n,int id,double s,double b) :Employee(n, id),salary(s),bonus(b){}
+    double calculateSalary() const{return salary+ bonus;}
+    string getRole() const{return "Manager";}
 };
 
-class Cashier : public Employee {
+class Cashier:public Employee{// 111111111111111111111111111111111111111111111111111111111
 private:
     double hourlyRate;
     int hours;
